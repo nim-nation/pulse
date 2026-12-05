@@ -30,6 +30,10 @@ type
   Session* = ref SessionObj
 
   SessionInfo* = object
+    ## What a session knows about its origin. This is the only request data a
+    ## post-upgrade module gets; it never sees the socket. The authenticated
+    ## principal is intentionally absent: auth runs before the 101 and attaches
+    ## it when that slice lands (docs/roadmap.md).
     peer*: string
     path*: string
     query*: string

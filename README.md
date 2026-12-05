@@ -46,6 +46,8 @@ Not in v1:
 
 - permessage-deflate (RFC 7692): documented as opt-in later.
 - presence and multi-node: documented in `docs/roadmap.md`.
+- auth identity in the session (`SessionInfo.principal`): the next auth
+  slice, documented in `docs/roadmap.md`.
 - Inertia page `liveProps` metadata and the `drift` transport: the wire
   layer and contract are in place; the page/client halves are the next slice.
 - actor/reactor/supervisor: separate packages, not this one.
