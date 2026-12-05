@@ -63,11 +63,48 @@ the page and browser halves are the remaining vertical slice.
 
 ## Known issue: two Inertia sessions in one process
 
+**Severity: 6/10.** Not a protocol bug, but a production blocker for the one
+feature that is multi-user by definition.
+
+### What happens
+
 On 2026-12-05 a two-client `tinertia` run occasionally starved the second
 session's reader: the second 101 arrived, but its handler did not get the
 subscribe frame. The generic two-client fan-out and `toOthers` tests are
 stable, and the one-client Inertia wire test is stable. This looks like a
 `.passive`/pool scheduling wake-up under concurrent upgrades, not the wire
-layer. Multi-client live props should not be called production-ready until a
-minimal repro is reduced and fixed (or the reactor package takes over the
-connection loop).
+layer. The second session stays silent with no error: the client only notices
+through its own timeout, which is worse than a crash.
+
+### Why 6/10 and not higher or lower
+
+- **Not higher:** the core is sound. Echo, fan-out, `toOthers`, middleware and
+  the one-client wire path are stable. No frames are corrupted and no policy
+  is wrong; the failure is a session that does not start reading, not one that
+  reads incorrectly.
+- **Not lower:** live props is *the* first consumer and it is inherently
+  multi-client. A feature that works for one tab and hangs for the second is
+  not shippable, however clean the underlying pieces are.
+- **It may not be ours:** if it is a `.passive`/pool wake-up in Nimony, it
+  affects every concurrent upgraded connection, not just Inertia. That makes it
+  more valuable to isolate early and, if confirmed, report upstream.
+
+### What it blocks and how to escalate
+
+- Blocks: calling multi-client Inertia live props production-ready.
+- Does not block: core protocol work, single-client live props, benchmarks,
+  presence/multi-node design.
+- Raise to **7–8** if a real browser session (not the synthetic test) leaves a
+  second tab mute under load.
+- Single-client live props is stable; the generic fan-out proves the hub and
+  writer path, so a two-session failure points at connection start-up, not
+  delivery.
+
+### Priority
+
+Merge the base first (nimony #3355, then stratus #1), then spend at most a day
+on a minimal repro: two raw clients that log `runSession`/first `recv`. If it
+is the runtime, file it upstream. The future actor/reactor package with a real
+`select` loop removes this class of bug, but that is not a reason to skip the
+investigation. Treat any multi-client live-props claim as provisional until
+this is reduced and fixed.
