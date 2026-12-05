@@ -1,0 +1,5 @@
+version       = "0.1.0"
+author        = "nim-nation"
+description   = "WebSocket runtime for Nimony: split RFC 6455, mailboxes and rooms"
+license       = "MIT"
+srcDir        = "src"
