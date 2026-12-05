@@ -15,6 +15,21 @@ adds what a hub needs:
   the publisher;
 - the stratus upgrade seam, which was a 101 without a stream hand-off.
 
+## Layering
+
+The adapters are the only place that knows about sockets:
+
+- `pulse/ws` and `pulse/queue` are core; they never import `stratus`,
+  `vessel`, `jot` or `std/httpserver`.
+- `pulse/stratus` and `pulse/stdhttp` own the `fd`, `dup(2)`,
+  `shutdown(2)`, the 101 and the hand-off.
+- Everything above (auth, logs, rate-limit, presence, Inertia) consumes a
+  value: `Request`/`Exchange` before the upgrade, `SessionInfo` after it.
+  None of them imports `std/httpserver` or sees an fd.
+
+A module that needs the socket belongs one layer lower. That rule is what keeps
+the modules testable without a server and the core agnostic.
+
 ## The wake-up problem
 
 A handler parks in `recv`. A publisher on another lane must resume it. The

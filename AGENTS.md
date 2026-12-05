@@ -3,6 +3,11 @@
 - Layering: `pulse/ws` and `pulse/queue` are the core. They never import
   `stratus`, `vessel`, `jot` or `std/httpserver`. `pulse/stratus` and
   `pulse/stdhttp` are the only adapters. `ci/check_layering.sh` enforces it.
+- Modules consume values, not sockets. Only `pulse/stratus` and
+  `pulse/stdhttp` may import `std/httpserver`, read an `fd`, or call
+  `dup`/`shutdown`. Auth, logs, rate-limit, presence and Inertia take a
+  `Request`/`Exchange` before the 101 and `SessionInfo` after it. A module
+  that needs the socket is one layer too high.
 - `pulse/ws` owns the split state machine but reuses the pure RFC primitives
   from `std/websocket` in spirit. Keep `tests/tframe.nim` and the RFC vectors
   green; do not "simplify" the framing.

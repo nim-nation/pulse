@@ -61,6 +61,45 @@ Still next: `stratus/http/inertia` page `liveProps` metadata and the
 `drift` `pulseLive` transport. The wire layer is tested with a real client;
 the page and browser halves are the remaining vertical slice.
 
+## Module boundaries
+
+The rule that keeps the package from turning into a framework:
+
+- only `pulse/stratus` and `pulse/stdhttp` touch `std/httpserver`, an
+  `fd`, `dup(2)` or `shutdown(2)`;
+- every other module consumes a value: `Request`/`Exchange` before the 101,
+  `SessionInfo` after it (`peer`, `path`, `query`, `headers`,
+  `socketId`, `subprotocol`);
+- auth, logs, rate-limit, presence and Inertia are written as middleware or
+  session readers, never as socket code;
+- a module that needs the socket is one layer too high.
+
+This is also why modules are testable without a server: a `Request` and a
+`SessionInfo` can be constructed in a test.
+
+## Identity in the session
+
+Not in v1. `SessionInfo` says where the session came from, not who opened it.
+It carries `peer`, `path`, `query`, `headers`, `socketId` and
+`subprotocol`; it does not carry the authenticated principal.
+
+The next slice, when auth lands:
+
+- auth runs as `.before(auth)` on the WS route, before the 101, and can reject
+  with 401/403;
+- on success it attaches an opaque `principal` to the session, so post-upgrade
+  modules (rate-limit, presence, per-user authorization, logs) do not re-parse
+  headers or call back into HTTP;
+- `principal` is immutable for the session and set only before the upgrade;
+- shape: an opaque, serializable subject (a string or a small tagged value),
+  not a dependency on an auth package; the adapter maps the app's identity to
+  it;
+- presence and multi-node key on it, so it must survive serialization.
+
+Without this, auth guards the handshake but post-upgrade code cannot make
+per-user decisions. That is the seam to close before presence or per-user rooms
+ship.
+
 ## Known issue: two Inertia sessions in one process
 
 **Severity: 6/10.** Not a protocol bug, but a production blocker for the one
