@@ -88,8 +88,8 @@ newest value and never lets a slow subscriber stall the room.
 ## Tests
 
 ```sh
-NIMONY=$HOME/Development/projects/nimony-src/bin/nimony ./ci/check.sh
+./ci/check.sh
 
 # Multi-client Inertia gate (the CI runs 5; use 30+ for a stress run).
-RUNS=30 NIMONY=$HOME/Development/projects/nimony-src/bin/nimony ./tests/stress_inertia.sh
+RUNS=30 ./tests/stress_inertia.sh
 ```
