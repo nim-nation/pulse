@@ -37,8 +37,9 @@ Working in this tree:
 - Bounded MPSC queue with control priority and coalescing.
 - Sessions, heartbeat, limits, stats, rooms, `publish`, `toOthers`.
 - `.ws` on stratus; `upgrade` on plain `std/httpserver`.
-- `pulse/inertia`: channel subscribe/unsubscribe, `__inertia` envelopes,
-  `toOthers` via `socketId`; public/private channels.
+- `pulse/inertia`: channel subscribe/unsubscribe, `__inertia` envelopes
+  (including the channel), `toOthers` via `socketId`, `publishTo(Exchange)`
+  for handlers; public/private channels.
 - Tests: frame/handshake, queue, stratus echo, two-client fan-out, `toOthers`,
   middleware/auth, stdhttp echo, Inertia live wire.
 
@@ -48,8 +49,9 @@ Not in v1:
 - presence and multi-node: documented in `docs/roadmap.md`.
 - auth identity in the session (`SessionInfo.principal`): the next auth
   slice, documented in `docs/roadmap.md`.
-- Inertia page `liveProps` metadata and the `drift` transport: the wire
-  layer and contract are in place; the page/client halves are the next slice.
+- Inertia page `liveProps` metadata lives in `stratus/http/inertia`; the
+  `drift` transport is `pulseLive`. The vertical slice is covered by
+  `tests/tinertia_two.nim` and the live example.
 - actor/reactor/supervisor: separate packages, not this one.
 - client: reuse `std/websocket`'s client for now.
 - TLS/HTTP2: stratus is HTTP/1.1; `wss` terminates at a proxy.
@@ -61,10 +63,9 @@ The core needs `HttpConnection.fd` to duplicate the descriptor:
 - nim-lang/nimony#3355 (issue #3354) adds `func fd*(c: HttpConnection)`.
 - nim-nation/stratus#1 adds the upgrade hook, the real 101 and `Request.version`.
 
-Until both land, `nimony.paths` points at `../stratus-upgrade/src` (the clean
-upgrade worktree) and the compiler must be the `nimony-src` build with the fd
-accessor. After they merge, switch the path to `../stratus/src` and use the
-release compiler.
+Both landed. `nimony.paths` points at `../stratus/src`, and the compiler must
+be a `nimony-src` build with the fd accessor. The old `stratus-upgrade`
+worktree is no longer needed.
 
 ## Backpressure
 
@@ -88,4 +89,7 @@ newest value and never lets a slow subscriber stall the room.
 
 ```sh
 NIMONY=$HOME/Development/projects/nimony-src/bin/nimony ./ci/check.sh
+
+# Multi-client Inertia gate (the CI runs 5; use 30+ for a stress run).
+RUNS=30 NIMONY=$HOME/Development/projects/nimony-src/bin/nimony ./tests/stress_inertia.sh
 ```

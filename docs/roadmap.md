@@ -102,6 +102,11 @@ ship.
 
 ## Known issue: two Inertia sessions in one process
 
+**Status (2026-12-06):** after merging `upgrade-hook` into `stratus` main,
+`tests/tinertia_two.nim` passed 30/30 runs and two real browser tabs updated
+live through `pulseLive`. The starvation did not reproduce. Keep the gate in
+CI and reopen this section if it reappears under load.
+
 **Severity: 6/10.** Not a protocol bug, but a production blocker for the one
 feature that is multi-user by definition.
 
@@ -141,9 +146,10 @@ through its own timeout, which is worse than a crash.
 
 ### Priority
 
-Merge the base first (nimony #3355, then stratus #1), then spend at most a day
-on a minimal repro: two raw clients that log `runSession`/first `recv`. If it
-is the runtime, file it upstream. The future actor/reactor package with a real
-`select` loop removes this class of bug, but that is not a reason to skip the
-investigation. Treat any multi-client live-props claim as provisional until
-this is reduced and fixed.
+The upgrade base is merged and the new gate passes. Keep the stress run in
+CI. If starvation reappears, spend at most a day on a minimal repro: two raw
+clients that log `runSession`/first `recv`, then file upstream if it is the
+runtime. The future actor/reactor package with a real `select` loop removes
+this class of bug, but it is not a reason to skip the investigation. Treat
+any multi-client live-props claim as provisional until a failing repro is
+reduced and fixed.

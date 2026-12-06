@@ -25,10 +25,14 @@
 - No macros or NIF plugins in the core. An optional plugin needs a non-plugin
   fallback, golden NIF tests and the same benchmarks.
 - `pulse/inertia` is an adapter, not core: it imports `jot` for the small
-  control frames and `pulse` for sessions. Keep the envelope wire-compatible
-  with `@inertiajs/core`'s `__inertia` shape.
+  control frames, `pulse` for sessions and `stratus/http` for
+  `publishTo(Exchange)` (`X-Socket-Id`). Keep the envelope wire-compatible
+  with `@inertiajs/core`'s `__inertia` shape, including the channel: one
+  socket multiplexes every channel.
 - `pulse/ws` must stay usable on any `Reader`/`Writer`; the stdhttp test is
   the proof. Keep it green.
-- Run `NIMONY=... ./ci/check.sh` after any change. After router/runtime
-  changes, run the websocket benchmark and compare p99 within noise (~3%).
+- Run `NIMONY=... ./ci/check.sh` after any change. It also runs the
+  two-client Inertia stress (5 runs); use `RUNS=30
+  ./tests/stress_inertia.sh` for a longer gate. After router/runtime changes,
+  run the websocket benchmark and compare p99 within noise (~3%).
 - Keep `README.md`, `docs/design.md` and `docs/roadmap.md` in sync.

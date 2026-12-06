@@ -1,4 +1,5 @@
 src
-../stratus-upgrade/src
+../stratus/src
 ../vessel/src
 ../jot/src
+../glyph/src

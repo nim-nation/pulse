@@ -3,12 +3,20 @@
 ## `@inertiajs/core` owns the client side: it expects a transport that
 ## subscribes to channels and delivers `{ "__inertia": ... }` envelopes. This
 ## module is the server half: a subscriber loop over a `Session`, and a
-## publisher that builds the envelope. It is not part of the core protocol; it
-## imports `pulse` and `jot` (for parsing the small control frames).
+## publisher that builds the envelope. It is an adapter, not core: it imports
+## `pulse`, `jot` for the small control frames, and `stratus/http` for
+## `publishTo(Exchange)`.
+##
+## The envelope carries the channel as well as the event. A single browser
+## socket multiplexes every channel, so without the channel the client cannot
+## route two different channels that happen to use the same event name.
 
 import std/strutils
 import pulse
 import pulse/ws
+import stratus/http
+import jot
+import jot/build
 
 type
   LiveChannel* = object
@@ -58,13 +66,39 @@ proc publish*(l: LiveHub; channel: LiveChannel; event: string;
   ## `propsJson` is a serialized JSON object; the caller owns its shape. One
   ## envelope is built here and shared by every subscriber's queue.
   var payload = "{\"__inertia\":{\"event\":\"" & jsonEscape(event) &
-                "\",\"props\":" & propsJson
+                "\",\"props\":" & propsJson &
+                ",\"channel\":{\"type\":\"" & jsonEscape(channel.kind) &
+                "\",\"name\":\"" & jsonEscape(channel.name) & "\"}"
   if exceptSocketId.len > 0:
     payload.add ",\"socketId\":\"" & jsonEscape(exceptSocketId) & "\""
   payload.add "}}"
   result = l.hub.publish(channel.key(),
                          Message(kind: kText, data: payload),
                          exceptSocketId)
+
+proc publish*(l: LiveHub; channel: LiveChannel; event: string;
+              props: JsonNode; exceptSocketId = ""): PublishStats =
+  ## Same, with a built JSON node. The node must be an object.
+  result = l.publish(channel, event, $props, exceptSocketId)
+
+proc publish*(l: LiveHub; channel: LiveChannel; event: string;
+              b: JsonBuilder; exceptSocketId = ""): PublishStats =
+  ## Same, finishing the builder here.
+  result = l.publish(channel, event, $b.finish(), exceptSocketId)
+
+proc publishTo*(l: LiveHub; x: Exchange; channel: LiveChannel; event: string;
+                propsJson: string): PublishStats =
+  ## Publish from an Inertia request, excluding the tab that caused the
+  ## change through the `X-Socket-Id` header core sends.
+  result = l.publish(channel, event, propsJson, x.header("X-Socket-Id"))
+
+proc publishTo*(l: LiveHub; x: Exchange; channel: LiveChannel; event: string;
+                props: JsonNode): PublishStats =
+  result = l.publishTo(x, channel, event, $props)
+
+proc publishTo*(l: LiveHub; x: Exchange; channel: LiveChannel; event: string;
+                b: JsonBuilder): PublishStats =
+  result = l.publishTo(x, channel, event, $b.finish())
 
 proc field(msg, key: string): string =
   ## The control frames are ours and canonical; this reads a string member
