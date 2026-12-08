@@ -2,3 +2,4 @@ nimcache/
 bin/
 *.o
 .DS_Store
+deps/

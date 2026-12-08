@@ -1,5 +1,7 @@
+# >>> pnak begin (managed block — do not edit) <<<
 src
-../stratus/src
-../vessel/src
-../jot/src
-../glyph/src
+deps/glyph/src
+deps/jot/src
+deps/stratus/src
+deps/vessel/src
+# <<< pnak end >>>
