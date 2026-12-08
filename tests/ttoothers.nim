@@ -16,6 +16,7 @@ var gPort: int = 0
 var listening: int = 0
 var doneA: int = 0
 var doneB: int = 0
+var bReady: int = 0
 
 proc awaitFlag(flag: var int; name: string) =
   const BudgetMs = 10_000
@@ -76,6 +77,7 @@ proc clientB() {.passive.} =
     var ws = connectWebSocket("ws://127.0.0.1:" & $gPort & "/room?sid=b")
     var msg = ""
     assert ws.recv(msg) == mkText and msg == "ready", "b ready"
+    atomicStore(bReady, 1, moRelease)
     assert ws.recv(msg) == mkText and msg == "to-b", "b got the publish"
     ws.close(1000, "bye")
   except ErrorCode as e:
@@ -89,8 +91,15 @@ proc main() =
   while atomicLoad(listening, moAcquire) == 0:
     if millisUntil(monoNow(), start) > 5000: break
   assert atomicLoad(listening, moAcquire) == 1, "the listener never came up"
-  submit(delay(clientA()), 1)
+  # Deterministic join order: B joins first (bReady is set only after
+  # B's "ready", which the handler sends after join), then A starts and
+  # its publish cannot miss B. The wait spins in main, not in a task.
   submit(delay(clientB()), 2)
+  let bstart = monoNow()
+  while atomicLoad(bReady, moAcquire) == 0:
+    if millisUntil(monoNow(), bstart) > 10_000: break
+  assert atomicLoad(bReady, moAcquire) == 1, "b never ready"
+  submit(delay(clientA()), 1)
   awaitFlag(doneB, "client B")
   awaitFlag(doneA, "client A")
   echo "ok: toOthers"
