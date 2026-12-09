@@ -31,6 +31,9 @@
   socket multiplexes every channel.
 - `pulse/ws` must stay usable on any `Reader`/`Writer`; the stdhttp test is
   the proof. Keep it green.
+- Multi-client tests: wait until every client has joined before any
+  publish (`ttoothers`, `tfanout`); the hub does not replay a message to a
+  late joiner.
 - Run `NIMONY=... ./ci/check.sh` after any change. It also runs the
   two-client Inertia stress (5 runs); use `RUNS=30
   ./tests/stress_inertia.sh` for a longer gate. After router/runtime changes,

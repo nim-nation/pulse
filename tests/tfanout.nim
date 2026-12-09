@@ -1,6 +1,7 @@
 # Two clients, one room: a publish from one reaches both. The "ready" frame
-# after join is the test's barrier: the client does not send until its session
-# has actually joined.
+# after join is each client's own barrier, but that is not enough: one must
+# not publish before two has joined, or two waits forever for a message it
+# never subscribed to. Two joins first; one starts only after two's ready.
 
 import std / [httpserver, websocket, ioring, threadpool, atomics, assertions,
               syncio, strutils]
@@ -17,6 +18,7 @@ var gPort: int = 0
 var listening: int = 0
 var done1: int = 0
 var done2: int = 0
+var ready2: int = 0
 
 proc awaitFlag(flag: var int; name: string) =
   const BudgetMs = 10_000
@@ -71,6 +73,7 @@ proc clientTwo() {.passive.} =
     var ws = connectWebSocket("ws://127.0.0.1:" & $gPort & "/chat")
     var msg = ""
     assert ws.recv(msg) == mkText and msg == "ready", "two ready"
+    atomicStore(ready2, 1, moRelease)
     assert ws.recv(msg) == mkText and msg == "one", "two got one"
     ws.send(mkText, "two")
     assert ws.recv(msg) == mkText and msg == "two", "two got its own"
@@ -86,8 +89,15 @@ proc main() =
   while atomicLoad(listening, moAcquire) == 0:
     if millisUntil(monoNow(), start) > 5000: break
   assert atomicLoad(listening, moAcquire) == 1, "the listener never came up"
-  submit(delay(clientOne()), 1)
+  # Deterministic join order: two joins first (ready2 is set only after
+  # two's "ready", which the handler sends after join), then one starts and
+  # its publishes cannot miss two. The wait spins in main, not in a task.
   submit(delay(clientTwo()), 2)
+  let bstart = monoNow()
+  while atomicLoad(ready2, moAcquire) == 0:
+    if millisUntil(monoNow(), bstart) > 10_000: break
+  assert atomicLoad(ready2, moAcquire) == 1, "two never ready"
+  submit(delay(clientOne()), 1)
   awaitFlag(done1, "client one")
   awaitFlag(done2, "client two")
   let st = hub.stats()

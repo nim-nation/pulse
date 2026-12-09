@@ -85,6 +85,14 @@ hub.configure("state", TopicConfig(overflow: ofDropOldest, coalesce: true))
 `SendStatus`. For live state, `ofDropOldest` plus a `coalesceKey` keeps the
 newest value and never lets a slow subscriber stall the room.
 
+## Delivery
+
+Rooms are live pub/sub: a message published before a session joined is not
+delivered to it, there is no replay, and delivery is at-most-once. Drops
+follow the overflow policy and ordering is per publisher, not global. A client
+that needs state gets a snapshot after `join` or refetches on reconnect (see
+`docs/design.md`).
+
 ## Tests
 
 ```sh

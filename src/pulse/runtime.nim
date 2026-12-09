@@ -151,6 +151,8 @@ proc remove*(h: Hub; s: Session) =
   release h.lock
 
 proc join*(h: Hub; s: Session; topic: string): bool =
+  ## Adds the session to the topic. Messages published before this are not
+  ## replayed to it.
   acquire h.lock
   if h.closed:
     release h.lock
@@ -190,6 +192,8 @@ proc policyFor(h: Hub; topic: string): Overflow =
 
 proc publish*(h: Hub; topic: string; m: Message;
               exceptSocketId = ""): PublishStats =
+  ## Pushes to the topic's current members and never blocks. A full mailbox
+  ## drops according to the topic's overflow policy.
   var slow: seq[Session] = @[]
   result = PublishStats()
   acquire h.lock

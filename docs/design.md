@@ -73,6 +73,27 @@ pushes into each session's queue (a short lock per queue); it never waits for a
 socket. `PublishStats` reports delivered/coalesced/dropped/closed. Membership
 is per session and capped by `maxTopics`.
 
+## Delivery semantics
+
+The hub is live pub/sub, not a log:
+
+- **Join races publish.** `join` and `publish` linearize on the hub lock. A
+  message published before a session joined is not delivered to it; there is
+  no history and no replay.
+- **At-most-once.** A message is pushed once into each member's mailbox. There
+  is no ack, retry or redelivery; a dropped message is gone.
+- **Drops are policy.** A full mailbox follows the topic's overflow policy
+  (`ofDropNewest` by default, `ofDropOldest` + coalescing for live state). A
+  slow subscriber loses messages, never the publisher.
+- **Ordering is per publisher.** Two publishers have no global order.
+- **Reconnect starts over.** When the socket closes the session is gone; a new
+  one has to re-join.
+
+An application that needs state handles the gap outside the socket: send a
+snapshot after `join`, or refetch over HTTP on connect/reconnect (Inertia's
+props are the first consumer). A per-topic retained last value is a possible
+opt-in extension, not v1 (see `docs/roadmap.md`).
+
 ## Rejected for v1
 
 - **Reactor / actor / supervisor**: a separate package. It is the path to a

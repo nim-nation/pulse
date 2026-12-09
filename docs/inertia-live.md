@@ -55,6 +55,10 @@ resubscribe, and its own `socketId`. `createInertiaApp({ live: pulseLive('/live'
 wires it into core. The transport routes envelopes by the `channel` member and
 falls back to broadcasting to every handler for older servers.
 
+There is no replay: an envelope published before a channel subscribed, or
+dropped under backpressure, is not resent. Core refreshes live props on
+reconnect; while connected, the next envelope is what updates them.
+
 ## Wire protocol (v1)
 
 ```json

@@ -33,6 +33,23 @@ Not in v1. The in-process hub does not cross processes. The seam:
   for its own slow subscribers); no broker-level flow control is assumed;
 - presence needs a consistent membership store, not just pub/sub.
 
+## Retained last value per topic (`retainLast`)
+
+Not in v1. Live state already coalesces queued messages per session, but a
+session that joins after the last publish sees nothing until the next one. The
+opt-in shape, if it lands:
+
+- `TopicConfig(retainLast: true)` keeps one message per `coalesceKey` (or the
+  last message when there is no key) next to the topic config;
+- `join` enqueues the retained value after adding the member, under the hub
+  lock, so a concurrent publish is ordered either before or after the snapshot
+  and never interleaved;
+- memory is bounded by `maxTopics * maxRetained`, not by traffic;
+- the drop policy still applies: retention is a convenience for late joiners,
+  not a delivery guarantee;
+- multi-node needs the retained value to be shared (broker or store), the same
+  seam as presence.
+
 ## Actor / reactor / supervisor
 
 Separate packages, not `pulse`:
