@@ -3,3 +3,7 @@ bin/
 *.o
 .DS_Store
 deps/
+
+# <pkg>.nimble is generated from <pkg>.nimk
+*.nimble
+!nimk.lock.nimble
